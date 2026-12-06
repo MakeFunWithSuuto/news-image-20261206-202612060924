@@ -17,7 +17,7 @@ const country = (place: string): string => place.split(' · ')[0]!;
 interface Box { left: number; top: number; width: number; height: number }
 
 function tile(lead: Lead, n: number, box: Box, size: 'hero' | 'side' | 'row'): string {
-  const artHeight = { hero: 172, side: 70, row: 64 }[size];
+  const artHeight = { hero: 148, side: 70, row: 62 }[size];
   const color = REGION_COLOR[lead.region];
   const art = scene(lead.scene, String(n), { flag: lead.flag, flagVertical: lead.flagVertical });
   return `<article class="tile ${size}" style="left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-top-color:${color}">
@@ -30,6 +30,27 @@ function tile(lead: Lead, n: number, box: Box, size: 'hero' | 'side' | 'row'): s
 </article>`;
 }
 
+/**
+ * Moves pins that would overlap apart by as little as it takes: each pass pushes every overlapping pair apart along
+ * the line between them, then pulls every pin a little back toward its true place. A leader line joins each moved pin
+ * to the dot on its true place, so no pin claims a spot it does not belong to.
+ */
+function spreadPins(origins: [number, number][], minGap: number): [number, number][] {
+  const at = origins.map(([x, y], i) => [x + Math.cos(i * 2.4) * 0.5, y + Math.sin(i * 2.4) * 0.5] as [number, number]);
+  for (let pass = 0; pass < 300; pass++) {
+    for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
+      const dx = at[j]![0] - at[i]![0], dy = at[j]![1] - at[i]![1];
+      const d = Math.hypot(dx, dy);
+      if (d >= minGap) continue;
+      const push = (minGap - d) / 2 / d;
+      at[i]![0] -= dx * push; at[i]![1] -= dy * push;
+      at[j]![0] += dx * push; at[j]![1] += dy * push;
+    }
+    at.forEach((p, i) => { p[0] += (origins[i]![0] - p[0]) * 0.02; p[1] += (origins[i]![1] - p[1]) * 0.02; });
+  }
+  return at.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+}
+
 function worldMap(leads: Lead[], box: Box): string {
   const land = JSON.parse(readFileSync(new URL('./land.json', import.meta.url), 'utf8')) as {
     box: { width: number; height: number; north: number; south: number; west: number; east: number }; paths: string[];
@@ -39,16 +60,11 @@ function worldMap(leads: Lead[], box: Box): string {
     const wrapped = lon < b.west ? lon + 360 : lon;
     return [((wrapped - b.west) / (b.east - b.west)) * b.width, ((b.north - lat) / (b.north - b.south)) * b.height];
   };
-  const placed: [number, number][] = [];
+  const origins = leads.map((lead) => toXY(lead.lon, lead.lat));
+  const placed = spreadPins(origins, 44);
   const pins = leads.map((lead, i) => {
-    let [x, y] = toXY(lead.lon, lead.lat);
-    // Pins that would sit on top of one another are fanned out so every number stays readable.
-    for (let tries = 0; tries < 8 && placed.some(([px, py]) => Math.hypot(px - x, py - y) < 40); tries++) {
-      x += tries % 2 ? -40 : 40;
-      y += tries % 2 ? 0 : 18;
-    }
-    placed.push([x, y]);
-    const [ox, oy] = toXY(lead.lon, lead.lat);
+    const [x, y] = placed[i]!;
+    const [ox, oy] = origins[i]!;
     const color = REGION_COLOR[lead.region];
     return `<line x1="${ox}" y1="${oy}" x2="${x}" y2="${y}" stroke="${color}" stroke-width="2"/><circle cx="${ox}" cy="${oy}" r="4" fill="${color}"/>` +
       `<circle cx="${x}" cy="${y}" r="21" fill="${color}" stroke="#fff" stroke-width="3"/><text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Bahnschrift" font-weight="700" font-size="26" fill="#fff">${i + 1}</text>`;
@@ -72,7 +88,7 @@ export function page(ed: Edition): string {
   const side = rest.slice(0, 6);
   const row = rest.slice(6, 11);
   const sideW = 246, centerL = PAD + sideW + GAP, centerW = W - 2 * (PAD + sideW + GAP);
-  const top = 160, sideH = 178;
+  const top = 148, sideH = 180;
   const tiles: string[] = [];
   side.forEach((lead, i) => {
     const col = i < 3 ? PAD : W - PAD - sideW;
@@ -81,7 +97,7 @@ export function page(ed: Edition): string {
   const heroH = 300;
   tiles.push(tile(hero!, 1, { left: centerL, top, width: centerW, height: heroH }, 'hero'));
   const mainBottom = top + 3 * sideH + 2 * GAP;
-  const rowTop = mainBottom + GAP, rowH = 156, rowW = (W - 2 * PAD - 4 * GAP) / 5;
+  const rowTop = mainBottom + GAP, rowH = 170, rowW = (W - 2 * PAD - 4 * GAP) / 5;
   row.forEach((lead, i) => tiles.push(tile(lead, i + 8, { left: PAD + i * (rowW + GAP), top: rowTop, width: rowW, height: rowH }, 'row')));
 
   const stories = ed.leads.length + ed.briefs.length;
@@ -96,21 +112,22 @@ export function page(ed: Edition): string {
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: ${W}px; height: ${W}px; overflow: hidden; background: ${PAPER}; color: ${INK}; }
 body { position: relative; font-family: Sitka, Georgia, serif; font-variation-settings: 'opsz' 9; }
-.mast { position: absolute; left: ${PAD}px; right: ${PAD}px; top: 8px; height: 100px; border-bottom: 6px solid ${PETROL}; }
+.mast { position: absolute; left: ${PAD}px; right: ${PAD}px; top: 6px; height: 94px; border-bottom: 6px solid ${PETROL}; }
 .kicker { font: italic 400 14px Sitka, serif; color: #3D4B57; }
-.date { font-family: Bahnschrift; font-weight: 700; font-stretch: 88%; font-size: 70px; line-height: 74px; letter-spacing: -1px; color: ${INK}; }
+.date { font-family: Bahnschrift; font-weight: 700; font-stretch: 88%; font-size: 66px; line-height: 70px; letter-spacing: -1px; color: ${INK}; }
 .date span { color: ${PETROL}; }
 .tally { position: absolute; right: 0; top: 6px; width: 240px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .tally div { background: ${PETROL}; color: #fff; text-align: center; padding: 6px 2px 5px; border-radius: 3px; }
 .tally b { display: block; font: 700 32px/34px Bahnschrift; }
 .tally span { font: 600 12px Bahnschrift; letter-spacing: 0.3px; }
-.asof { position: absolute; right: 0; top: 70px; width: 240px; font: 600 11px/14px Bahnschrift; color: #3D4B57; text-align: right; }
-.numbers { position: absolute; left: ${PAD}px; right: ${PAD}px; top: 116px; height: 36px; display: flex; gap: 10px; }
+.asof { position: absolute; right: 0; top: 68px; width: 240px; font: 600 11px/14px Bahnschrift; color: #3D4B57; text-align: right; }
+.numbers { position: absolute; left: ${PAD}px; right: ${PAD}px; top: 106px; height: 34px; display: flex; gap: 10px; }
 .numbers div { flex: 1; display: flex; align-items: center; gap: 7px; border-left: 4px solid ${ALERT}; padding-left: 7px; }
 .numbers b { font: 700 30px Bahnschrift; color: ${ALERT}; }
 .numbers span { font: 600 12.5px/14px Bahnschrift; color: #2B3742; }
 .tile { position: absolute; background: #fff; border-top: 5px solid; overflow: hidden; box-shadow: 0 0 0 1px #D3DAE0; display: flex; flex-direction: column; }
 .art { position: relative; flex: none; overflow: hidden; }
+.tile > * { flex-shrink: 0; }
 .art svg { display: block; }
 .pin { position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%; color: #fff; font: 700 15px/24px Bahnschrift; text-align: center; border: 2px solid #fff; }
 .stamp { position: absolute; right: 0; bottom: 0; background: ${ALERT}; color: #fff; font: 700 13px/19px Bahnschrift; padding: 0 7px; letter-spacing: 0.4px; }
@@ -132,9 +149,9 @@ body { position: relative; font-family: Sitka, Georgia, serif; font-variation-se
 .legend { display: flex; gap: 10px; padding: 2px 8px; font: 600 11px Bahnschrift; color: #2B3742; }
 .legend i, .briefs i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
 .briefs { position: absolute; left: ${PAD}px; right: ${PAD}px; top: ${briefTop}px; }
-.briefs h3 { font: 700 14px/18px Bahnschrift; color: ${PETROL}; border-bottom: 2px solid ${PETROL}; margin-bottom: 3px; }
+.briefs h3 { font: 700 13px/16px Bahnschrift; color: ${PETROL}; border-bottom: 2px solid ${PETROL}; margin-bottom: 3px; }
 .briefs ul { list-style: none; columns: 3; column-gap: 14px; }
-.briefs li { font-size: 11px; line-height: 13.5px; break-inside: avoid; margin-bottom: 1px; }
+.briefs li { font-size: 10.5px; line-height: 12.5px; break-inside: avoid; margin-bottom: 1px; }
 .briefs li span { color: #6B7782; }
 .foot { position: absolute; left: ${PAD}px; right: ${PAD}px; bottom: 6px; font: 400 10.5px/13px Bahnschrift; color: #3D4B57; border-top: 1px solid #B8C3CC; padding-top: 3px; }
 .foot b { color: ${INK}; }
@@ -151,5 +168,16 @@ ${worldMap(ed.leads, { left: centerL, top: top + heroH + GAP, width: centerW, he
 <section class="briefs"><h3>Also on ${esc(ed.weekday)} ${esc(ed.date)}</h3><ul>${briefs}</ul></section>
 <footer class="foot"><b>Date check:</b> every story happened or was first reported on ${esc(ed.date)}. Left out as another day's news: ${esc(ed.notToday.join('; '))}.<br>
 <b>How sure:</b> <b style="color:${STATUS_COLOR.OFFICIAL}">OFFICIAL</b> on the record, <b style="color:${STATUS_COLOR.CONFIRMED}">CONFIRMED</b> two or more outlets, <b style="color:${STATUS_COLOR.REPORTED}">REPORTED</b> one outlet, <b style="color:${STATUS_COLOR.CLAIM}">CLAIM</b> one side's word. Sources: ${esc(ed.sources)}. Drawings are the page's own.</footer>
+<script>
+document.fonts.ready.then(() => {
+  const cut = [];
+  for (const el of document.querySelectorAll('.tile h2, .tile p, .tile, .briefs ul, .foot, .numbers span')) {
+    if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) cut.push((el.className || el.tagName) + ': ' + el.textContent.replace(/\\s+/g, ' ').trim().slice(0, 60));
+  }
+  const briefs = document.querySelector('.briefs').getBoundingClientRect(), foot = document.querySelector('.foot').getBoundingClientRect();
+  if (briefs.bottom > foot.top) cut.push('briefs run ' + Math.round(briefs.bottom - foot.top) + 'px into the footer');
+  document.body.dataset.cut = JSON.stringify(cut);
+});
+</script>
 </body></html>`;
 }
