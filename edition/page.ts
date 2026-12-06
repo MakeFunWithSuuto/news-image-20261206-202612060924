@@ -60,22 +60,39 @@ function worldMap(leads: Lead[], box: Box): string {
     const wrapped = lon < b.west ? lon + 360 : lon;
     return [((wrapped - b.west) / (b.east - b.west)) * b.width, ((b.north - lat) / (b.north - b.south)) * b.height];
   };
-  const origins = leads.map((lead) => toXY(lead.lon, lead.lat));
+  // The Middle East and the eastern Mediterranean hold more of a day's stories than any area of their size, so their
+  // pins are drawn in an enlarged inset over the empty South Pacific, and a dashed frame marks the area on the map.
+  const zoom = { west: 28, east: 58, north: 40, south: 22 };
+  const inZoom = (l: Lead): boolean => l.lon >= zoom.west && l.lon <= zoom.east && l.lat >= zoom.south && l.lat <= zoom.north;
+  const [zx0, zy0] = toXY(zoom.west, zoom.north), [zx1, zy1] = toXY(zoom.east, zoom.south);
+  const inset = { x: 4, y: 232, scale: 2.9 };
+  const toInset = ([x, y]: [number, number]): [number, number] => [inset.x + (x - zx0) * inset.scale, inset.y + (y - zy0) * inset.scale];
+  const insetW = (zx1 - zx0) * inset.scale, insetH = (zy1 - zy0) * inset.scale;
+  const origins = leads.map((lead) => (inZoom(lead) ? toInset(toXY(lead.lon, lead.lat)) : toXY(lead.lon, lead.lat)));
   const placed = spreadPins(origins, 44);
-  const pins = leads.map((lead, i) => {
+  const pin = (i: number, color: string): string => {
     const [x, y] = placed[i]!;
     const [ox, oy] = origins[i]!;
-    const color = REGION_COLOR[lead.region];
     return `<line x1="${ox}" y1="${oy}" x2="${x}" y2="${y}" stroke="${color}" stroke-width="2"/><circle cx="${ox}" cy="${oy}" r="4" fill="${color}"/>` +
       `<circle cx="${x}" cy="${y}" r="21" fill="${color}" stroke="#fff" stroke-width="3"/><text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Bahnschrift" font-weight="700" font-size="26" fill="#fff">${i + 1}</text>`;
-  }).join('');
+  };
+  const pins = leads.map((lead, i) => pin(i, REGION_COLOR[lead.region])).join('');
+  const zoomDots = leads.filter(inZoom).map((l) => { const [x, y] = toXY(l.lon, l.lat); return `<circle cx="${x}" cy="${y}" r="5" fill="${REGION_COLOR[l.region]}"/>`; }).join('');
+  const landPaths = land.paths.map((d) => `<path d="${d}"/>`).join('');
+  const insetSvg = leads.some(inZoom) ? `
+    <rect x="${zx0}" y="${zy0}" width="${zx1 - zx0}" height="${zy1 - zy0}" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="6 4"/>${zoomDots}
+    <line x1="${zx0}" y1="${zy1}" x2="${inset.x + insetW}" y2="${inset.y}" stroke="${INK}" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <clipPath id="zoomclip"><rect x="${inset.x}" y="${inset.y}" width="${insetW}" height="${insetH}"/></clipPath>
+    <rect x="${inset.x}" y="${inset.y}" width="${insetW}" height="${insetH}" fill="#DCE7EE" stroke="${INK}" stroke-width="3"/>
+    <g clip-path="url(#zoomclip)"><g transform="translate(${inset.x - zx0 * inset.scale} ${inset.y - zy0 * inset.scale}) scale(${inset.scale})" fill="#B9C6CF" stroke="#A3B1BB" stroke-width="0.5">${landPaths}</g></g>
+    <rect x="${inset.x}" y="${inset.y - 26}" width="${insetW}" height="26" fill="${INK}"/><text x="${inset.x + 8}" y="${inset.y - 7}" font-family="Bahnschrift" font-weight="700" font-size="20" fill="#fff">Middle East, enlarged</text>` : '';
   const regions = [...new Set(leads.map((l) => l.region))] as Region[];
   const legend = regions.map((r) => `<span><i style="background:${REGION_COLOR[r]}"></i>${r}</span>`).join('');
   return `<section class="map" style="left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px">
   <div class="maphead">Where Sunday's drawn stories happened</div>
   <svg viewBox="0 14 1000 420" width="${box.width}" height="${box.height - 44}" preserveAspectRatio="xMidYMid meet">
     <rect x="0" y="0" width="1000" height="500" fill="#DCE7EE"/>
-    ${land.paths.map((d) => `<path d="${d}" fill="#B9C6CF" stroke="#A3B1BB" stroke-width="1"/>`).join('')}
+    <g fill="#B9C6CF" stroke="#A3B1BB" stroke-width="1">${landPaths}</g>${insetSvg}
     ${pins}
   </svg>
   <div class="legend">${legend}</div>
@@ -88,7 +105,7 @@ export function page(ed: Edition): string {
   const side = rest.slice(0, 6);
   const row = rest.slice(6, 11);
   const sideW = 246, centerL = PAD + sideW + GAP, centerW = W - 2 * (PAD + sideW + GAP);
-  const top = 148, sideH = 180;
+  const top = 148, sideH = 176;
   const tiles: string[] = [];
   side.forEach((lead, i) => {
     const col = i < 3 ? PAD : W - PAD - sideW;
@@ -97,14 +114,14 @@ export function page(ed: Edition): string {
   const heroH = 300;
   tiles.push(tile(hero!, 1, { left: centerL, top, width: centerW, height: heroH }, 'hero'));
   const mainBottom = top + 3 * sideH + 2 * GAP;
-  const rowTop = mainBottom + GAP, rowH = 170, rowW = (W - 2 * PAD - 4 * GAP) / 5;
+  const rowTop = mainBottom + GAP, rowH = 164, rowW = (W - 2 * PAD - 4 * GAP) / 5;
   row.forEach((lead, i) => tiles.push(tile(lead, i + 8, { left: PAD + i * (rowW + GAP), top: rowTop, width: rowW, height: rowH }, 'row')));
 
   const stories = ed.leads.length + ed.briefs.length;
   const countries = new Set([...ed.leads.map((l) => country(l.place)), ...ed.briefs.map((b) => country(b.place))]).size;
   const fields = new Set([...ed.leads.map((l) => l.field), ...ed.briefs.map((b) => b.field)]).size;
   const briefTop = rowTop + rowH + GAP;
-  const briefs = ed.briefs.map((b) => `<li><i style="background:${REGION_COLOR[b.region]}"></i><b>${esc(b.place)}:</b> ${esc(b.text)} <span>(${esc(b.source)})</span></li>`).join('');
+  const briefs = ed.briefs.map((b) => `<li><i style="background:${REGION_COLOR[b.region]}"></i><b>${esc(b.place)}:</b> ${esc(b.text)} <span>${esc(b.source)}</span></li>`).join('');
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: Bahnschrift; src: url(${FONT_DIR}/bahnschrift.ttf); font-weight: 300 700; font-stretch: 75% 100%; }
@@ -151,10 +168,12 @@ body { position: relative; font-family: Sitka, Georgia, serif; font-variation-se
 .briefs { position: absolute; left: ${PAD}px; right: ${PAD}px; top: ${briefTop}px; }
 .briefs h3 { font: 700 13px/16px Bahnschrift; color: ${PETROL}; border-bottom: 2px solid ${PETROL}; margin-bottom: 3px; }
 .briefs ul { list-style: none; columns: 3; column-gap: 14px; }
-.briefs li { font-size: 10.5px; line-height: 12.5px; break-inside: avoid; margin-bottom: 1px; }
-.briefs li span { color: #6B7782; }
+.briefs li { font: 400 11px/13px Bahnschrift; font-stretch: 92%; break-inside: avoid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.briefs li b { font-weight: 700; }
+.briefs li span { color: #6B7782; font-size: 10px; margin-left: 2px; }
 .foot { position: absolute; left: ${PAD}px; right: ${PAD}px; bottom: 6px; font: 400 10.5px/13px Bahnschrift; color: #3D4B57; border-top: 1px solid #B8C3CC; padding-top: 3px; }
 .foot b { color: ${INK}; }
+.foot div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style></head><body>
 <header class="mast">
   <div class="kicker">The world on one page: the news of one day, in every time zone</div>
@@ -166,12 +185,12 @@ body { position: relative; font-family: Sitka, Georgia, serif; font-variation-se
 ${tiles.join('\n')}
 ${worldMap(ed.leads, { left: centerL, top: top + heroH + GAP, width: centerW, height: mainBottom - (top + heroH + GAP) })}
 <section class="briefs"><h3>Also on ${esc(ed.weekday)} ${esc(ed.date)}</h3><ul>${briefs}</ul></section>
-<footer class="foot"><b>Date check:</b> every story happened or was first reported on ${esc(ed.date)}. Left out as another day's news: ${esc(ed.notToday.join('; '))}.<br>
-<b>How sure:</b> <b style="color:${STATUS_COLOR.OFFICIAL}">OFFICIAL</b> on the record, <b style="color:${STATUS_COLOR.CONFIRMED}">CONFIRMED</b> two or more outlets, <b style="color:${STATUS_COLOR.REPORTED}">REPORTED</b> one outlet, <b style="color:${STATUS_COLOR.CLAIM}">CLAIM</b> one side's word. Sources: ${esc(ed.sources)}. Drawings are the page's own.</footer>
+<footer class="foot"><div><b>Date check:</b> every story is from ${esc(ed.date)} (any time zone). Left out, other days: ${esc(ed.notToday.join('; '))}.</div>
+<div><b>How sure:</b> <b style="color:${STATUS_COLOR.OFFICIAL}">OFFICIAL</b> on the record, <b style="color:${STATUS_COLOR.CONFIRMED}">CONFIRMED</b> 2+ outlets, <b style="color:${STATUS_COLOR.REPORTED}">REPORTED</b> one outlet, <b style="color:${STATUS_COLOR.CLAIM}">CLAIM</b> one side's word. Sources: ${esc(ed.sources)}. All drawings are the page's own.</div></footer>
 <script>
 document.fonts.ready.then(() => {
   const cut = [];
-  for (const el of document.querySelectorAll('.tile h2, .tile p, .tile, .briefs ul, .foot, .numbers span')) {
+  for (const el of document.querySelectorAll('.tile h2, .tile p, .tile, .briefs ul, .briefs li, .foot div, .numbers span')) {
     if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) cut.push((el.className || el.tagName) + ': ' + el.textContent.replace(/\\s+/g, ' ').trim().slice(0, 60));
   }
   const briefs = document.querySelector('.briefs').getBoundingClientRect(), foot = document.querySelector('.foot').getBoundingClientRect();
