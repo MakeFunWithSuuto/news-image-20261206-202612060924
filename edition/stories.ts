@@ -44,7 +44,7 @@ export const edition: Edition = {
       status: 'REPORTED', source: 'Reuters via 3News', field: 'Politics',
     },
     {
-      scene: 'parliament', region: 'Americas', place: 'United States · Washington', lat: 38.89, lon: -77.01,
+      scene: 'capitol', region: 'Americas', place: 'United States · Washington', lat: 38.89, lon: -77.01,
       stamp: '2028', headline: 'Schumer says he will retire in 2028',
       dek: 'The Senate Democratic leader will not seek re-election at the end of his term.',
       status: 'REPORTED', source: 'ABC', field: 'Politics',

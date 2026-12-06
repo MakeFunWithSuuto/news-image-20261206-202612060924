@@ -5,7 +5,7 @@ export type Scene =
   | 'tankers-burning' | 'jet-down' | 'ballot' | 'marbles' | 'ballot-island' | 'f1-finish' | 'forum' | 'bus-crash'
   | 'landslide' | 'memorial' | 'virus-check' | 'drill-ships' | 'parliament' | 'flood' | 'quake' | 'oil-price'
   | 'court' | 'missile-intercept' | 'launch' | 'football' | 'storm' | 'fire-building' | 'protest' | 'airliner'
-  | 'handshake' | 'aid-trucks' | 'snow' | 'chess' | 'mine' | 'trophy' | 'ship-rescue' | 'drone-strike' | 'blackout' | 'plane-burning' | 'deadline' | 'swim';
+  | 'handshake' | 'aid-trucks' | 'snow' | 'chess' | 'mine' | 'trophy' | 'ship-rescue' | 'drone-strike' | 'blackout' | 'plane-burning' | 'deadline' | 'swim' | 'capitol';
 
 const C = {
   ink: '#15202B', sky: '#CFE3EE', dusk: '#F6C89F', night: '#1E2C45', sea: '#3E7CA6', seaDeep: '#24597F',
@@ -152,17 +152,22 @@ export function scene(kind: Scene, uid: string, options: { flag?: string[]; flag
     case 'ballot':
       return sky('#DCE9F2', '#F4F7FA', id) + rect(0, 82, 250, 18, '#C9D3DB') + ballotBox(110, 84, 1.25) + person(40, 84, 1.1, '#1F3A5F') + person(176, 84, 1.1, '#7C2D12') + f;
     case 'marbles': {
-      // The Gambia votes by dropping a marble into a drum painted in the candidate's party colour.
+      // The Gambia votes by dropping a marble into a drum painted in the candidate's party colour, a photo on top.
       const drums = ['#1F5FAF', '#D4A017', '#2E8B57'].map((c, i) => {
-        const x = 40 + i * 70;
-        return rect(x, 40, 42, 46, c, `rx="5"`) + `<ellipse cx="${x + 21}" cy="40" rx="21" ry="6" fill="#2B3742"/>` + circle(x + 21, 40, 3, '#0E141A') + rect(x, 52, 42, 4, '#ffffff55') + rect(x, 72, 42, 4, '#ffffff55');
+        const x = 30 + i * 74;
+        return rect(x, 46, 46, 42, c, `rx="5"`) + `<ellipse cx="${x + 23}" cy="46" rx="23" ry="6" fill="#2B3742"/>` + circle(x + 23, 46, 3, '#0E141A') +
+          rect(x + 10, 56, 26, 22, '#F7F4EC', `stroke="${C.ink}" stroke-width="1"`) + circle(x + 23, 64, 5, C.skin) + path(`M${x + 15} 78 q8 -10 16 0 Z`, '#3B4A5A');
       }).join('');
-      return sky('#E7EEF2', '#F6F8FA', id) + rect(0, 86, 250, 14, '#C9B796') + drums + circle(131, 20, 5, '#DDE3E8', `stroke="${C.ink}" stroke-width="1"`) + path('M131 27 v8', 'none', `stroke="${C.ink}" stroke-width="1.5" stroke-dasharray="2 2"`) + f;
+      return sky('#E7EEF2', '#F6F8FA', id) + rect(0, 86, 250, 14, '#C9B796') + drums +
+        path('M146 12 q10 0 12 9 l-2 10 q-5 4 -12 0 Z', C.skin) + circle(151, 35, 4.5, '#E6EEF4', `stroke="${C.ink}" stroke-width="1"`) + path('M151 40 v3', 'none', `stroke="${C.ink}" stroke-width="1.5"`) + f;
     }
+    case 'capitol':
+      return sky('#C9DCEA', '#EEF3F7', id) + rect(0, 90, 250, 10, '#9AA48E') + `<g transform="translate(125 92) scale(0.78) translate(-125 -92)">${dome(110, 92, 230, '#EDE8DC')}${line(110, 6, 110, -4, C.ink, 1.5)}${rect(111, -4, 14, 9, '#B22234')}${rect(111, -4, 6, 5, '#3C3B6E')}</g>` +
+        lectern(200, 92) + person(200, 70, 1.1, '#1F2937') + rect(191, 68, 18, 4, '#9AA7B3') + f;
     case 'ballot-island':
       return sky('#CFE3EE', '#F2F6F8', id) + sea(76) + path('M10 78 Q 60 50 120 60 Q 170 52 236 76 Z', C.sand) + ballotBox(122, 70, 1.05) + f;
     case 'f1-finish':
-      return sky('#F2B880', '#3B4E77', id) + rect(0, 70, 250, 30, '#3A3F47') + rect(0, 68, 250, 3, C.white) + chequered(150, 8, 46, 30, 6) + line(150, 8, 150, 70, C.ink, 2) + f1car(96, 84, 1.05) + building(198, 40, 46, 70, '#2B3A55');
+      return sky('#F2B880', '#3B4E77', id) + rect(0, 70, 250, 30, '#3A3F47') + rect(0, 68, 250, 3, C.white) + chequered(150, 8, 46, 30, 6) + line(150, 8, 150, 70, C.ink, 2) + f1car(96, 78, 1.05) + building(198, 40, 46, 70, '#2B3A55');
     case 'forum':
       return sky('#E8EDF1', '#F8FAFB', id) + rect(0, 86, 250, 14, '#5B6B7A') + rect(20, 16, 210, 40, '#16324F') + `<text x="125" y="42" font-family="Bahnschrift" font-weight="700" font-size="16" fill="#fff" text-anchor="middle">FORUM</text>` + lectern(125, 92) + person(125, 66, 0.95, '#1F2937') + f;
     case 'bus-crash':
@@ -170,7 +175,7 @@ export function scene(kind: Scene, uid: string, options: { flag?: string[]; flag
     case 'landslide':
       return sky('#C9D9E3', '#E8EEF1', id) + mountains(96) + path('M120 40 Q 150 60 160 96 L 210 96 Q 170 70 150 38 Z', '#9C7A55') + [140, 152, 166, 178].map((x, i) => circle(x, 70 + i * 6, 5, '#6E5A46')).join('') + rect(40, 70, 40, 26, '#E8DCC8') + poly('36,70 60,54 84,70', '#A23E2E') + f;
     case 'memorial':
-      return sky('#2E3F5F', '#6E86A8', id) + rect(0, 84, 250, 16, '#C8B98F') + sea(72).replace(/fill="#3E7CA6"/, 'fill="#4C6F94"') + [60, 100, 140, 180].map((x) => rect(x - 3, 66, 6, 16, '#F7F1E1') + path(`M${x} 58 q4 5 0 8 q-4 -3 0 -8`, C.flame)).join('') + crowd(92, 11, 8, 23);
+      return sky('#2E3F5F', '#6E86A8', id) + rect(0, 84, 250, 16, '#C8B98F') + sea(72).replace(/fill="#3E7CA6"/, 'fill="#4C6F94"') + [60, 100, 140, 180].map((x) => rect(x - 3, 58, 6, 16, '#F7F1E1') + path(`M${x} 50 q4 5 0 8 q-4 -3 0 -8`, C.flame)).join('') + crowd(86, 11, 8, 23);
     case 'virus-check':
       return sky('#EAF2F5', '#F8FBFC', id) + virus(70, 50, 20) + rect(140, 20, 70, 58, C.white, `stroke="${C.ink}" stroke-width="2" rx="4"`) + rect(150, 30, 50, 6, C.steel) + rect(150, 42, 40, 6, C.steel) + path('M154 58 l8 8 l18 -18', 'none', `stroke="${C.green}" stroke-width="5"`) + f;
     case 'drill-ships':
@@ -222,7 +227,7 @@ export function scene(kind: Scene, uid: string, options: { flag?: string[]; flag
       return sky('#E9D3AE', '#F4E7CF', id) + rect(0, 74, 250, 26, '#B9A57F') + rect(0, 84, 250, 4, '#8E7C5C') + `<g transform="translate(40 70)">${path('M0 0 L130 0 Q150 0 156 -8 L150 -14 L20 -14 L4 -24 L-6 -24 L2 -8 Z', '#7D8690')}${poly('60,-12 30,-34 44,-34 92,-12', '#68717B')}${circle(40, 6, 5, C.ink)}${circle(120, 6, 5, C.ink)}</g>` + flames(110, 58, 1.2) + flames(150, 60, 0.9) + smoke(104, 26, 1.1) + f;
     case 'deadline':
       return sky('#DCE6EE', '#F4F7F9', id) + rect(0, 88, 250, 12, '#B8B0A0') + rect(20, 46, 140, 42, '#D9D2C3') + [30, 52, 74, 96, 118, 140].map((x) => rect(x, 50, 10, 34, '#BFB6A4')).join('') + rect(14, 40, 152, 8, '#C9C0AE') +
-        circle(200, 46, 30, C.white, `stroke="${C.ink}" stroke-width="4"`) + line(200, 46, 200, 24, C.ink, 4) + line(200, 46, 196, 30, C.ink, 4) + circle(200, 46, 3, C.red) + f;
+        circle(200, 50, 27, C.white, `stroke="${C.ink}" stroke-width="4"`) + line(200, 50, 200, 30, C.ink, 4) + line(200, 50, 197, 34, C.ink, 4) + circle(200, 50, 3, C.red) + f;
     case 'swim': {
       const lanes = [26, 44, 62, 80].map((y) => line(0, y, 250, y, '#F1F5F9', 2, 'stroke-dasharray="6 4"')).join('');
       return rect(0, 0, 250, 100, '#3FA7D6') + rect(0, 0, 250, 100, '#2C8FBF', 'opacity="0.35"') + lanes + `<g transform="translate(120 52)">${circle(0, 0, 6, C.skin)}${rect(-4, -7, 8, 4, C.red)}${path('M6 2 L40 4 L40 8 L6 6 Z', C.skin)}${path('M-6 -2 L-30 -14 L-28 -18 L-4 -6 Z', C.skin)}</g>` + `<text x="200" y="40" font-family="Bahnschrift" font-weight="700" font-size="20" fill="#fff" text-anchor="middle">WR</text>` + f;
